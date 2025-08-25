@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>EV Charging Map</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>🗺️ EV Station Map</h1>
+      <nav>
+        <a href="index.html">Home</a>
+        <a href="map.html" class="active">Map</a>
+        <a href="about.html">About</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Search box -->
+  <div class="container control-wrap">
+    <input id="searchInput" type="text" placeholder="Search station name… (e.g., Olaya)">
+  </div>
+
+  <!-- Map in a card -->
+  <main class="container">
+    <section class="map-card">
+      <h2>Find EV Charging Stations</h2>
+      <p>Use the search box or the 📍 button to locate the nearest station.</p>
+      <div id="map"></div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>&copy; 2025 EV Locator. Map powered by OpenStreetMap.</p>
+    </div>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    // ===== Map init =====
+    const map = L.map('map').setView([24.7136, 46.6753], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    // ===== "Use My Location" control (📍) =====
+    const locateBtn = L.control({ position: 'topleft' });
+    locateBtn.onAdd = function () {
+      const div = L.DomUtil.create('div', 'leaflet-bar');
+      div.style.cursor = 'pointer';
+      div.style.background = '#fff';
+      div.style.padding = '6px 8px';
+      div.style.fontSize = '18px';
+      div.title = 'Use my location';
+      div.innerHTML = '📍';
+      L.DomEvent.disableClickPropagation(div);
+      div.onclick = () => {
+        if (!navigator.geolocation) {
+          alert('Geolocation is not supported by your browser.');
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const here = [pos.coords.latitude, pos.coords.longitude];
+            L.marker(here).addTo(map).bindPopup('<strong>You are here</strong>').openPopup();
+            map.setView(here, 14);
+          },
+          () => alert('Unable to retrieve your location.')
+        );
+      };
+      return div;
+    };
+    locateBtn.addTo(map);
+
+    // ===== Load stations from JSON =====
+    const markers = [];
+    fetch('stations.json')
+      .then(res => res.json())
+      .then(stations => {
+        stations.forEach(s => {
+          const m = L.marker([s.lat, s.lng])
+            .addTo(map)
+            .bindPopup(`<strong>${s.title}</strong>`);
+          m._title = (s.title || '').toLowerCase();
+          markers.push(m);
+        });
+      });
+
+    // ===== Search by name (press Enter) =====
+    const input = document.getElementById('searchInput');
+    if (input) {
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          const q = input.value.trim().toLowerCase();
+          if (!q) return;
+          const match = markers.find(m => m._title.includes(q));
+          if (match) {
+            const latLng = match.getLatLng();
+            map.flyTo(latLng, 15, { duration: 0.7 });
+            match.openPopup();
+          } else {
+            alert('No station found with that name.');
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
